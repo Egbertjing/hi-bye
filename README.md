@@ -1,19 +1,35 @@
 # Hi Bye
 
-A small macOS menu bar companion for AnyDesk. A playful animated greeting, two buttons, and a quick way to check power before heading home.
+**One kangaroo. Two very different feelings about work.**
 
-![Day and night panels with simulated status](assets/preview.png)
+Hi Bye lives in your Mac’s menu bar. It starts or stops AnyDesk and shows two things worth checking before you head out — whether your Mac is plugged in and whether it stays awake on AC power.
 
-**hi** stops the local AnyDesk controller. **bye** opens AnyDesk in the background. The landscape changes with the selected mode. Check the service row for actual process status. A running service does not guarantee remote connectivity.
+![Hi shows a deadpan kangaroo. Bye shows the same kangaroo sticking out its tongue and flashing two peace signs. Status values are simulated.](assets/preview.png)
+
+| Mode | What happens | With the optional schedule |
+| --- | --- | --- |
+| **hi** · Back to work. | Requests that AnyDesk stop | Pauses checks until the next 20:00 |
+| **bye** · Free at last! | Starts AnyDesk in the background | Resumes checks every half hour |
+
+The kangaroo changes pose only when the mode changes. Between shifts it just breathes. Turn on **Reduce Motion** in macOS to keep it still.
+
+**Before leaving**, check the service row and try connecting from your other device. A running process alone cannot confirm remote access.
 
 ## Install
 
 Requires macOS 14 or newer, Apple Command Line Tools with Swift and Python 3, and AnyDesk installed in Applications with its macOS service. Use only on computers you administer and where remote access is permitted. This project does not configure credentials, screen permissions or power settings.
 
-Run one command from a fresh checkout. The installer refuses to overwrite existing installations.
+Clone the repository and choose one installation mode. The installer leaves existing installations untouched.
+
+```sh
+git clone https://github.com/Egbertjing/hi-bye.git
+cd hi-bye
+```
 
 - Manual mode: `bash install.sh`
 - Optional daily schedule: `bash install.sh --schedule`
+
+## How the schedule works
 
 The optional user LaunchAgent starts AnyDesk at 20:00 local time and checks at :00 and :30 while active. The Mac must be awake with a logged-in user. A missed start may run at the next check. **hi** pauses until the next 20:00. Use `~/.local/bin/adctl disable` for a longer pause and **bye** to resume. An explicit quit is detected on a best-effort basis from the local AnyDesk log. Closing the panel does not stop the schedule.
 
@@ -24,5 +40,7 @@ After **hi**, check the service row. If the service is still running, quit AnyDe
 The controller saves its mode, schedule date and a quit-event marker under `~/Library/Application Support/AnyDeskWatch`. Power and sleep indicators come from pmset. The panel makes no network requests. AnyDesk is a separate application with its own networking and privacy settings.
 
 Quit the panel. If scheduled, run `launchctl bootout "gui/$(id -u)/app.hibye.watch"` and remove `~/Library/LaunchAgents/app.hibye.watch.plist`. Remove the installed `~/.local/bin/adctl` symlink, the AnyDeskWatch support folder and `~/Applications/Hi Bye.app`. Quit AnyDesk separately if desired.
+
+## Preview
 
 Run `bash preview.sh` to regenerate the illustration with simulated data. No live session or desktop screenshot is required.
