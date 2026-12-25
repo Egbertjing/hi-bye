@@ -76,7 +76,7 @@ let ink = Color(0x382820)
         guard pending else {return}
         pending = false
         warning = !ready
-        if ready {beginDeparture()}
+
     }
     @Published var seconds = 0
     @Published var celebration: Date?
@@ -99,6 +99,7 @@ let ink = Color(0x382820)
     func beginDeparture(at date:Date = Date()) {
         cancelLock()
         lockFailed = false
+        pending = true
         seconds = 3
         if Calendar.current.component(.weekday,from:date) == 6 { celebration = date }
         countdown = Task { @MainActor in
@@ -147,6 +148,7 @@ let ink = Color(0x382820)
                 self.busy = ""; self.loading = false
                 self.muted = muted
                 if cmd=="start" { self.finishChecks() }
+                if self.ready { self.warning = false }
                 self.changed?()
             }
         }
@@ -237,9 +239,10 @@ struct Panel: View {
     var fg:Color {night ? Color(0xf7f4e9):ink}
     var accent:Color {Color(night ? 0xffcf54:0x58351e)}
     var headline:String {
-        if model.pending {return "Checking…"}
-        if model.warning {return "Not locked!"}
+        if model.lockFailed {return "Lock failed"}
         if model.celebration != nil {return "Fri-yay!"}
+        if model.pending {return "Checking…"}
+        if model.warning {return "Check status"}
         if model.seconds > 0 {return "All set!"}
         return night ? "Free at last!" : "Back to work."
     }
@@ -258,7 +261,7 @@ struct Panel: View {
     }
     func key(_ title:String,_ sub:String,_ icon:String,_ command:String,_ selected:Bool)->some View {
         Button {
-            if command == "start" { model.cancelLock(); model.lockFailed=false; model.pending=true }
+            if command == "start" { model.beginDeparture() }
             else { model.cancelLock(); model.lockFailed = false }
             model.run(command)
         } label:{
@@ -270,7 +273,7 @@ struct Panel: View {
                 }
             }
         }.buttonStyle(Tile(bg:selected ? accent:fg.opacity(0.08),fg:selected ? paper:fg))
-        .disabled(!model.busy.isEmpty || model.seconds > 0).help(!model.scheduled ? sub : command=="stop" ? "Stop AnyDesk until 20:00":"Mute and check before locking")
+        .disabled(!model.busy.isEmpty || model.seconds > 0).help(!model.scheduled ? sub : command=="stop" ? "Stop AnyDesk until 20:00":"Lock in 3 seconds while checking AnyDesk")
     }
     var body:some View {
         VStack(spacing:0){
@@ -296,17 +299,7 @@ struct Panel: View {
                 }
                 Rectangle().fill(fg.opacity(0.13)).frame(height:1)
                 HStack(spacing:12){
-                    if model.warning {
-                        Button("Lock anyway") { model.warning=false; model.lockFailed = !model.requestLock() }.fontWeight(.bold)
-                        Spacer()
-                        Button("Retry") {model.warning=false;model.pending=true;model.run("start")}
-                        Button("Cancel") {model.cancelLock()}
-                    } else if model.pending {
-                        ProgressView().controlSize(.small)
-                        Text("Ready to leave?")
-                        Spacer()
-                        Button("Cancel") {model.cancelLock()}
-                    } else if model.seconds > 0 {
+                    if model.seconds > 0 {
                         Image(systemName:"lock.fill")
                         Text("Locking in \(model.seconds)s").monospacedDigit()
                         Spacer()

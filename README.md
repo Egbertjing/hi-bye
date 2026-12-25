@@ -20,12 +20,12 @@ A tiny macOS menu bar app for the last five seconds before you head home.
 
 **☀️  09:12 · Back to work.** Click **hi** to stop AnyDesk and bring back sound if Hi Bye muted this output. An active remote session may disconnect.
 
-**🌙  18:03 · Bag packed?** Click **bye** to mute your Mac, start AnyDesk and run five checks. When everything passes, you have **three seconds** to cancel before Hi Bye requests screen lock.
+**🌙  18:03 · Bag packed?** Click **bye** to start a **three-second lock countdown** immediately. Hi Bye mutes audio, starts AnyDesk and runs the five checks in parallel with the countdown.
 
 **🎉  Friday · Fri-yay!** Same routine, slightly more confetti.
 
 > [!IMPORTANT]
-> If a check fails or comes back unknown, **your Mac stays unlocked**. Choose **Retry** or **Lock anyway**. Before leaving, confirm the screen locked. Press **Control + Command + Q** to lock it yourself.
+> **The countdown never waits for the checks.** Even if AnyDesk fails to start or a check hangs, Hi Bye requests screen lock when the timer ends. Before leaving, confirm the screen locked. Press **Control + Command + Q** to lock it yourself.
 
 ## Get started
 
