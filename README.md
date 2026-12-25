@@ -44,3 +44,7 @@ Quit the panel. If scheduled, run `launchctl bootout "gui/$(id -u)/app.hibye.wat
 ## Preview
 
 Run `bash preview.sh` to regenerate the illustration with simulated data. No live session or desktop screenshot is required.
+
+## Personal portraits
+
+Place both `hi.png` and `bye.png` in `~/Library/Application Support/Hi Bye/Portraits/`, then relaunch Hi Bye. Square images work best. The panel fades between them when the mode changes. Remove either file and relaunch to restore the built-in artwork. The preview script always uses the built-in artwork to keep your images private.

@@ -64,7 +64,36 @@ struct Greeting: View {
     let night: Bool
     let preview: Bool
     @Environment(\.accessibilityReduceMotion) var reduced
+    private static let portraits: (NSImage,NSImage)? = {
+        let folder = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Hi Bye/Portraits")
+        guard let hi = NSImage(contentsOf:folder.appendingPathComponent("hi.png")),
+              let bye = NSImage(contentsOf:folder.appendingPathComponent("bye.png")) else { return nil }
+        return (hi,bye)
+    }()
     var body: some View {
+        if !preview, let pair = Self.portraits {
+            TimelineView(.animation(minimumInterval:1/30,paused:reduced)) { tick in
+                let phase = reduced ? 0 : sin(tick.date.timeIntervalSinceReferenceDate*1.5)
+                ZStack {
+                    portrait(pair.0).offset(x:-5)
+                    portrait(pair.1).opacity(night ? 1:0)
+                }
+                .animation(reduced ? nil : .easeInOut(duration:0.55),value:night)
+                .frame(width:100,height:100)
+                .offset(y:0.65*phase)
+                .clipShape(RoundedRectangle(cornerRadius:15,style:.continuous))
+            }.frame(width:100,height:100).padding(.trailing,9).padding(.bottom,6)
+            .accessibilityHidden(true)
+        } else {
+            fallback
+        }
+    }
+    private func portrait(_ image:NSImage) -> some View {
+        Image(nsImage:image).resizable().interpolation(.high).scaledToFill()
+            .frame(width:102,height:102)
+    }
+    private var fallback: some View {
         Pose(p: night ? 1:0, still: reduced || preview)
             .animation(reduced || preview ? nil : .timingCurve(0.25,0.8,0.25,1,duration:0.68), value:night)
             .frame(width:138,height:113).clipped().accessibilityHidden(true)
