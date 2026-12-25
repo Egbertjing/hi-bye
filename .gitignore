@@ -1,0 +1,6 @@
+.DS_Store
+*.app/
+*.log
+state.json
+__pycache__/
+.build/

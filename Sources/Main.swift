@@ -1,0 +1,40 @@
+import AppKit
+import SwiftUI
+@MainActor final class Delegate:NSObject,NSApplicationDelegate {
+    let control=Control(), pop=NSPopover()
+    var item:NSStatusItem!
+    func applicationDidFinishLaunching(_ notification:Notification){
+        item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        let button=item.button!
+        button.image=NSImage(systemSymbolName:"sun.and.horizon.fill", accessibilityDescription:"Hi Bye")
+        button.imagePosition = .imageLeading
+        button.title=" Hi Bye"
+        button.target=self;button.action = #selector(toggle)
+        control.changed = { [weak self] in
+            guard let s=self else{return}
+            s.item.button?.toolTip = s.control.known ? (s.control.online ? "AnyDesk service running":"AnyDesk service stopped") : "Status unavailable"
+        }
+        pop.behavior = .transient
+        pop.contentViewController=NSHostingController(rootView:Panel(model:control))
+        Timer.scheduledTimer(withTimeInterval:8,repeats:true) { [weak self] _ in
+            DispatchQueue.main.async { if let s=self, s.pop.isShown {s.control.run()} }
+        }
+        toggle()
+    }
+    @objc func toggle(){
+        if pop.isShown {pop.performClose(nil);return}
+        control.run()
+        let b=item.button!
+        pop.show(relativeTo:b.bounds,of:b,preferredEdge:.minY)
+    }
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
+        if !pop.isShown {toggle()};return true
+    }
+}
+@main struct Main { @MainActor static func main() {
+let app=NSApplication.shared
+let delegate=Delegate()
+app.delegate=delegate
+app.setActivationPolicy(.accessory)
+app.run()
+}}

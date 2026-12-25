@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+"""User-controlled AnyDesk schedule. No passwords or network settings stored."""
+import fcntl, json, os, signal, subprocess, sys, time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+STATE = BASE / 'state.json'
+TRACE = Path('/var/log/anydesk.trace')
+APP = '/Applications/AnyDesk.app'
+BIN = APP + '/Contents/MacOS/AnyDesk'
+LABEL = 'com.philandro.anydesk.service'
+
+def cycle(now):
+    return (now - timedelta(hours=20)).date().isoformat()
+
+def quit_marker():
+    try:
+        with TRACE.open('rb') as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - 4000000))
+            lines = f.read().splitlines()
+        return next((l[:55].decode('ascii','ignore') for l in reversed(lines)
+                     if b'Quitting on user request' in l), None)
+    except OSError:
+        return None
+
+def running():
+    r = subprocess.run(['/bin/launchctl','print','system/'+LABEL],
+                       stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
+    return any(l.strip()=='state = running' for l in r.stdout.splitlines())
+
+def stop_app():
+    rows = subprocess.check_output(['/bin/ps','-axo','uid=,pid=,args='],text=True)
+    for line in rows.splitlines():
+        parts = line.strip().split(None,2)
+        if len(parts)==3 and parts[0]==str(os.getuid()) and parts[2]==BIN+' --control':
+            try: os.kill(int(parts[1]),signal.SIGTERM)
+            except ProcessLookupError: pass
+    for _ in range(10):
+        if not running(): break
+        time.sleep(.5)
+
+def save(s):
+    tmp=BASE/'state.tmp'
+    tmp.write_text(json.dumps(s))
+    tmp.replace(STATE)
+
+def run(cmd,now):
+    day=cycle(now)
+    if cmd=='init':
+        if not STATE.exists(): save(dict(day=day,mode='waiting',quit=quit_marker()))
+        return
+    state=json.loads(STATE.read_text())
+    marker=quit_marker()
+    if cmd in ('stop','disable'):
+        state.update(day=day,mode='disabled' if cmd=='disable' else 'waiting')
+        save(state)
+        stop_app()
+    elif cmd=='start' or (cmd=='tick' and state['mode']!='disabled' and day!=state['day']):
+        state.update(day=day,mode='active',quit=marker)
+        save(state)
+    elif state['mode']=='active' and marker and marker!=state['quit']:
+        state.update(mode='waiting',quit=marker)
+        save(state)
+    if cmd in ('start','tick') and state['mode']=='active' and not running():
+        subprocess.run(['/usr/bin/open','-g','-a',APP],check=True)
+        print(now.isoformat(timespec='seconds'),'requested AnyDesk launch')
+        if cmd=='start':time.sleep(3)
+    if cmd!='tick' and not (BASE/'scheduled').exists():
+        print('Watch:', 'Manual Active' if state['mode']=='active' else 'Manual')
+    elif cmd!='tick':
+        print('Watch:',dict(active='Active',waiting='Paused until 20:00',disabled='Disabled until manual start')[state['mode']])
+        online=running()
+        print('AnyDesk service:','Running' if online else 'Stopped')
+        if online and cmd in ('stop','disable'): print('Service still running. Quit AnyDesk from its menu.')
+
+if __name__=='__main__':
+    os.umask(0o077)
+    if len(sys.argv)!=2 or sys.argv[1] not in ('start','stop','status','disable','tick','init'):
+        sys.exit(f'{Path(sys.argv[0]).name} start | stop | status | disable')
+    with (BASE/'lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        run(sys.argv[1],datetime.now())
+
