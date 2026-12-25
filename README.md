@@ -47,4 +47,4 @@ Run `bash preview.sh` to regenerate the illustration with simulated data. No liv
 
 ## Personal portraits
 
-Place both `hi.png` and `bye.png` in `~/Library/Application Support/Hi Bye/Portraits/`, then relaunch Hi Bye. Square images work best. The panel fades between them when the mode changes. Remove either file and relaunch to restore the built-in artwork. The preview script always uses the built-in artwork to keep your images private.
+Place both `hi.png` and `bye.png` in `~/Library/Application Support/Hi Bye/Portraits/`, enable the UsePersonalPortraits preference with `defaults write app.hibye.menubar UsePersonalPortraits -bool true`, then relaunch Hi Bye. Square images work best. The panel fades between them when the mode changes. Remove either file and relaunch to restore the built-in artwork. The preview script always uses the built-in artwork to keep your images private.

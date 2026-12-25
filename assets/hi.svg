@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="535" height="560" viewBox="112 0 535 560">
+<defs>
+<linearGradient id="fur" x2=".9" y2=".65"><stop stop-color="#fff87a"/><stop offset=".46" stop-color="#ffe344"/><stop offset="1" stop-color="#f4b128"/></linearGradient>
+<radialGradient id="neck" cx=".32" cy=".54" r=".72"><stop stop-color="#ffe847"/><stop offset="1" stop-color="#efad21"/></radialGradient>
+<radialGradient id="nose" cx=".22" cy=".2" r=".88"><stop stop-color="#bd5820"/><stop offset="1" stop-color="#782000"/></radialGradient>
+<radialGradient id="mask" cx=".73" cy=".29" r=".65"><stop stop-color="#41403b"/><stop offset="1" stop-color="#10100e"/></radialGradient>
+</defs>
+<path fill="url(#neck)" d="M240 440Q255 527 165 560H530Q494 457 485 277Z"/>
+<path fill="url(#fur)" d="M485 278C484 239 526 241 597 199C672 149 633 64 555 102C507 125 461 187 430 187C411 187 369 163 349 157C317 143 401 80 398 34C396 -6 351 -5 326 20C287 59 263 142 246 190C220 266 153 308 129 360C90 444 199 504 322 477C412 457 477 395 485 278Z"/>
+<path fill="url(#mask)" d="M222 211C244 171 298 170 325 205Q347 238 388 234C467 230 488 327 422 354C390 367 362 351 344 323Q322 288 292 296C229 309 195 257 222 211Z"/>
+<g fill="#fffef9"><circle cx="270" cy="241" r="32"/><circle cx="405" cy="298" r="33"/></g>
+<g fill="#38bfc0"><circle cx="270" cy="241" r="17"/><circle cx="405" cy="298" r="17"/></g>
+<g fill="#053641"><circle cx="270" cy="241" r="10"/><circle cx="405" cy="298" r="10"/></g>
+<path fill="url(#nose)" d="M159 379C165 321 273 329 282 382C295 454 150 455 159 379Z"/>
+</svg>

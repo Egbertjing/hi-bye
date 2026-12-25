@@ -71,119 +71,31 @@ struct Greeting: View {
               let bye = NSImage(contentsOf:folder.appendingPathComponent("bye.png")) else { return nil }
         return (hi,bye)
     }()
+    private static func vector(_ name:String) -> NSImage {
+        let url = Bundle.main.url(forResource:name,withExtension:"svg") ??
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("assets/\(name).svg")
+        return NSImage(contentsOf:url) ?? NSImage()
+    }
+    private static let art = (vector("hi"),vector("bye"))
     var body: some View {
-        if !preview, let pair = Self.portraits {
-            TimelineView(.animation(minimumInterval:1/30,paused:reduced)) { tick in
-                let phase = reduced ? 0 : sin(tick.date.timeIntervalSinceReferenceDate*1.5)
-                ZStack {
-                    portrait(pair.0).offset(x:-5)
-                    portrait(pair.1).opacity(night ? 1:0)
-                }
-                .animation(reduced ? nil : .easeInOut(duration:0.55),value:night)
-                .frame(width:100,height:100)
-                .offset(y:0.65*phase)
-                .clipShape(RoundedRectangle(cornerRadius:15,style:.continuous))
-            }.frame(width:100,height:100).padding(.trailing,9).padding(.bottom,6)
-            .accessibilityHidden(true)
-        } else {
-            fallback
-        }
+        let custom = !preview && UserDefaults.standard.bool(forKey:"UsePersonalPortraits")
+        let pair = custom ? Self.portraits ?? Self.art : Self.art
+        TimelineView(.animation(minimumInterval:1/30,paused:reduced || preview)) { tick in
+            let phase = reduced || preview ? 0 : sin(tick.date.timeIntervalSinceReferenceDate*1.5)
+            ZStack(alignment:.bottom) {
+                portrait(pair.0).opacity(night ? 0:1)
+                portrait(pair.1).opacity(night ? 1:0)
+            }
+            .animation(reduced ? nil : .easeInOut(duration:0.55),value:night)
+            .offset(y:3.2+phase)
+        }.frame(width:125,height:113,alignment:.bottom).clipped().padding(.trailing,8).accessibilityHidden(true)
     }
     private func portrait(_ image:NSImage) -> some View {
-        Image(nsImage:image).resizable().interpolation(.high).scaledToFill()
-            .frame(width:102,height:102)
-    }
-    private var fallback: some View {
-        Pose(p: night ? 1:0, still: reduced || preview)
-            .animation(reduced || preview ? nil : .timingCurve(0.25,0.8,0.25,1,duration:0.68), value:night)
-            .frame(width:138,height:113).clipped().accessibilityHidden(true)
+        Image(nsImage:image).resizable().interpolation(.high).scaledToFit()
+            .frame(width:120,height:111,alignment:.bottom)
     }
 }
 
-struct Pose: View, Animatable {
-    var p:Double
-    let still:Bool
-    var animatableData:Double {
-        get { p }
-        set { p = newValue }
-    }
-    var body:some View {
-        TimelineView(.animation(minimumInterval:1/30,paused:still)) { tick in
-            let breath = still ? 0 : sin(tick.date.timeIntervalSinceReferenceDate * 1.5)
-            Drawing(p:p,breath:breath)
-        }
-    }
-}
-
-struct Drawing: View {
-    let p:Double
-    let breath:Double
-    var body:some View {
-        Canvas { c,_ in
-            let gold = Gradient(colors:[Color(0xfff273),Color(0xffcf28),Color(0xe99713)])
-            let yellow = Color(0xffd335)
-            func egg(_ x:Double,_ y:Double,_ w:Double,_ h:Double,_ color:Color? = nil){
-                let path=Path(ellipseIn:CGRect(x:x-w/2,y:y-h/2,width:w,height:h))
-                if let color { c.fill(path,with:.color(color)) }
-                else { c.fill(path,with:.radialGradient(gold,center:CGPoint(x:x-w*0.19,y:y-h*0.25),startRadius:0,endRadius:w*0.85)) }
-            }
-            func line(_ x:Double,_ y:Double,_ a:Double,_ b:Double,_ width:Double){
-                var s=Path()
-                s.move(to:CGPoint(x:x,y:y));s.addLine(to:CGPoint(x:a,y:b))
-                c.stroke(s,with:.color(yellow),style:StrokeStyle(lineWidth:width,lineCap:.round))
-            }
-            c.translateBy(x:69,y:63-14*p+0.85*breath)
-            let scale=1.36-0.41*p
-            c.scaleBy(x:scale,y:scale)
-            let base=c
-            egg(4,63,55+11*p,111)
-            egg(-6,80,40,81,Color(0xffed86))
-            for side in [-1.0,1.0] {
-                c=base
-                c.scaleBy(x:side,y:1)
-                c.translateBy(x:21,y:43)
-                c.rotate(by:.degrees(109*(1-p)))
-                line(0,0,16,1,15);line(16,1,26,-19,15)
-                line(24,-24,20,-41,6);line(27,-24,38,-39,6)
-                egg(26,-19,21,20);line(19,-20,26,-17,5)
-            }
-            c=base
-            c.rotate(by:.degrees(24-10*p))
-            for side in [-1.0,1.0] {
-                let face=c
-                c.scaleBy(x:side,y:1)
-                c.translateBy(x:16,y:-29)
-                c.rotate(by:.degrees(17+side*6))
-                egg(0,0,15,36)
-                c=face
-            }
-            var face=Path()
-            face.move(to:CGPoint(x:-24,y:-10))
-            face.addCurve(to:CGPoint(x:20,y:-16),control1:CGPoint(x:-22,y:-26),control2:CGPoint(x:10,y:-25))
-            face.addCurve(to:CGPoint(x:22,y:21),control1:CGPoint(x:26,y:-5),control2:CGPoint(x:23,y:14))
-            face.addCurve(to:CGPoint(x:-31,y:25),control1:CGPoint(x:9,y:35),control2:CGPoint(x:-25,y:44))
-            face.addCurve(to:CGPoint(x:-24,y:-10),control1:CGPoint(x:-35,y:16),control2:CGPoint(x:-27,y:5))
-            c.fill(face,with:.radialGradient(gold,center:CGPoint(x:-15,y:-12),startRadius:2,endRadius:59))
-            let black=Color(0x211e1c)
-            var mouth=Path()
-            mouth.move(to:CGPoint(x:-15,y:28))
-            mouth.addQuadCurve(to:CGPoint(x:15,y:14),control:CGPoint(x:5,y:28))
-            mouth.addQuadCurve(to:CGPoint(x:-15,y:28),control:CGPoint(x:5,y:25+20*p))
-            c.fill(mouth,with:.color(black.opacity(p)))
-            egg(0,29+6*p,12*p,19*p,Color(0xf26b57))
-            let nose=c
-            c.translateBy(x:-13,y:19-3*p)
-            c.rotate(by:.degrees(-13))
-            c.fill(Path(ellipseIn:CGRect(x:-12,y:-9,width:24,height:18)),with:.linearGradient(Gradient(colors:[Color(0xca6620),Color(0x742006)]),startPoint:CGPoint(x:-6,y:-9),endPoint:CGPoint(x:5,y:8)))
-            c=nose
-            c.fill(Path(CGRect(x:-14,y:-15,width:28,height:16)),with:.color(black))
-            for x in [-13.0,13.0] {
-                egg(x,-7,24,23,black);egg(x,-7,13,13,.white)
-                egg(x,-7,7.5,7.5,Color(0x28babc));egg(x,-7,4,4,Color(0x103842))
-            }
-        }
-    }
-}
 struct Horizon: View {
     let night: Bool
     var body: some View {

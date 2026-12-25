@@ -1,7 +1,13 @@
 import AppKit
 import SwiftUI
-@MainActor final class Delegate:NSObject,NSApplicationDelegate {
+@MainActor final class Delegate:NSObject,NSApplicationDelegate, NSPopoverDelegate {
     let control=Control(), pop=NSPopover()
+    private var outside: Any?
+    private var local: Any?
+    private func dismiss() {
+        if pop.isShown { pop.performClose(nil) }
+    }
+    func applicationDidResignActive(_ notification:Notification) { dismiss() }
     var item:NSStatusItem!
     func applicationDidFinishLaunching(_ notification:Notification){
         item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
@@ -19,7 +25,25 @@ import SwiftUI
         Timer.scheduledTimer(withTimeInterval:8,repeats:true) { [weak self] _ in
             DispatchQueue.main.async { if let s=self, s.pop.isShown {s.control.run()} }
         }
+        pop.delegate = self
         toggle()
+    }
+    func popoverDidClose(_ notification:Notification) {
+        if let outside { NSEvent.removeMonitor(outside) }
+        if let local { NSEvent.removeMonitor(local) }
+        outside=nil
+        local=nil
+    }
+    func popoverDidShow(_ notification:Notification) {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown,.rightMouseDown,.otherMouseDown]
+        outside = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.dismiss()
+        }
+        local = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+            if let s=self, s.pop.isShown, event.window !== s.pop.contentViewController?.view.window,
+               event.window !== s.item.button?.window { s.dismiss() }
+            return event
+        }
     }
     @objc func toggle(){
         if pop.isShown {pop.performClose(nil);return}

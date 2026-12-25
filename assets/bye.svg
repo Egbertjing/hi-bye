@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="395" height="402" viewBox="10 0 395 402">
+<defs>
+<linearGradient id="fur" x2=".85" y2=".65"><stop stop-color="#fff880"/><stop offset=".45" stop-color="#ffe348"/><stop offset="1" stop-color="#efad29"/></linearGradient>
+<radialGradient id="belly"><stop stop-color="#fffca4"/><stop offset="1" stop-color="#ffe66a"/></radialGradient>
+<radialGradient id="nose" cx=".25" cy=".3" r=".8"><stop stop-color="#b34419"/><stop offset="1" stop-color="#611009"/></radialGradient>
+<linearGradient id="tongue" x2=".3" y2="1"><stop stop-color="#86221a"/><stop offset=".6" stop-color="#ff8676"/><stop offset="1" stop-color="#df5147"/></linearGradient>
+<linearGradient id="mask"><stop stop-color="#161715"/><stop offset="1" stop-color="#44433f"/></linearGradient>
+</defs>
+<path fill="url(#fur)" d="M74 402Q82 382 119 391L290 381Q353 399 389 345Q406 335 379 402Z"/>
+<path fill="url(#fur)" d="M140 293Q100 305 90 275Q102 251 80 241L78 200C76 180 54 182 58 206L59 229L41 202C30 187 14 202 25 218L45 246Q16 274 55 294Q77 361 145 348Z"/>
+<path fill="url(#fur)" d="M256 287Q292 310 311 283Q300 254 325 242L330 205C332 189 355 193 350 212L346 238L367 210C380 192 396 211 382 226L363 251Q391 277 349 304Q330 362 278 357Z"/>
+<path fill="url(#fur)" d="M146 280Q117 307 104 402H314Q295 335 278 290Q265 225 271 151Q271 141 284 139C376 110 362 27 296 69L251 105Q242 112 193 89C206 -5 137 -12 146 73Q150 95 161 113Q154 152 115 185C84 229 116 250 156 256Z"/>
+<path fill="url(#belly)" d="M108 402Q135 276 171 301Q201 316 211 402Z"/>
+<path fill="url(#mask)" d="M155 125Q168 103 189 120Q204 132 220 130C258 124 257 179 229 178Q218 178 208 166Q201 155 183 158C158 164 147 142 155 125Z"/>
+<g fill="white"><circle cx="175" cy="137" r="12"/><circle cx="228" cy="154" r="12"/></g>
+<g fill="#44c2be"><circle cx="175" cy="137" r="6"/><circle cx="228" cy="154" r="6"/></g>
+<g fill="#112f36"><circle cx="175" cy="137" r="3.6"/><circle cx="228" cy="154" r="3.6"/></g>
+<path fill="url(#nose)" d="M120 208C124 175 180 187 175 217C170 243 116 233 120 208Z"/>
+<path fill="#400d07" d="M152 254Q201 261 231 216Q204 286 152 254Z"/>
+<path fill="url(#tongue)" d="M169 258Q192 257 207 245C223 320 156 315 169 258Z"/>
+<g fill="url(#fur)"><ellipse cx="76" cy="255" rx="20" ry="12" transform="rotate(-22 76 255)"/><ellipse cx="327" cy="263" rx="19" ry="13" transform="rotate(23 327 263)"/></g>
+</svg>
