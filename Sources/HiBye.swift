@@ -22,6 +22,38 @@ let ink = Color(0x382820)
     @Published var power: Bool?
     @Published var awake: Bool?
     @Published var known = false
+    @Published var seconds = 0
+    @Published var celebration: Date?
+    @Published var lockFailed = false
+    private var countdown: Task<Void,Never>?
+    var requestLock: () -> Bool = {
+        guard let library = dlopen("/System/Library/PrivateFrameworks/login.framework/login",RTLD_LAZY),
+              let symbol = dlsym(library,"SACLockScreenImmediate") else { return false }
+        let lock = unsafeBitCast(symbol,to:(@convention(c) () -> Int32).self)
+        return lock() == 0
+    }
+    func cancelLock() {
+        countdown?.cancel()
+        countdown = nil
+        seconds = 0
+        celebration = nil
+    }
+    func beginDeparture(at date:Date = Date()) {
+        cancelLock()
+        lockFailed = false
+        seconds = 3
+        if Calendar.current.component(.weekday,from:date) == 6 { celebration = date }
+        countdown = Task { @MainActor in
+            for remaining in [2,1,0] {
+                do { try await Task.sleep(nanoseconds:1_000_000_000) } catch { return }
+                guard !Task.isCancelled else { return }
+                self.seconds = remaining
+            }
+            self.celebration = nil
+            self.lockFailed = !self.requestLock()
+            if self.lockFailed { NSSound.beep() }
+        }
+    }
     var loading = false
     var changed: (() -> Void)?
     func run(_ cmd:String = "status") {
@@ -110,6 +142,32 @@ struct Tile: ButtonStyle {
             .opacity(configuration.isPressed ? 0.78 : 1).scaleEffect(configuration.isPressed ? 0.97:1)
     }
 }
+struct Friday: View {
+    let start:Date
+    @Environment(\.accessibilityReduceMotion) var reduced
+    var body:some View {
+        if !reduced {
+            TimelineView(.animation(minimumInterval:1/60)) { tick in
+                Canvas { context,size in
+                    let time = tick.date.timeIntervalSince(start)
+                    let colors = [0xffbe28,0xf87658,0x39bcb6,0xff8ea4,0xaa89e7]
+                    for i in 0..<64 {
+                        let t = time - Double(i%11)*0.038
+                        if t < 0 {continue}
+                        let side = i%2 == 0 ? 1.0 : -1.0
+                        let x = (side > 0 ? 0:size.width) + side * (Double(i*37%153+24)*t+6*sin(6*t+Double(i)))
+                        let y = size.height - Double(171+i*23%112)*t + 138*t*t
+                        var c = context
+                        c.translateBy(x:x,y:y)
+                        c.rotate(by:.radians(t*Double(i%7+3)+Double(i)))
+                        c.scaleBy(x:0.25+0.75*abs(cos(t*8+Double(i))),y:1)
+                        c.fill(Path(roundedRect:CGRect(x:-2,y:-4,width:4,height:8),cornerRadius:1),with:.color(Color(colors[i%5])))
+                    }
+                }
+            }.clipped().allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
 struct Panel: View {
     @ObservedObject var model:Control
     var preview = false
@@ -131,7 +189,11 @@ struct Panel: View {
         }.font(.system(size:12.5)).frame(height:23)
     }
     func key(_ title:String,_ sub:String,_ icon:String,_ command:String,_ selected:Bool)->some View {
-        Button {model.run(command)} label:{
+        Button {
+            if command == "start" { model.beginDeparture() }
+            else { model.cancelLock(); model.lockFailed = false }
+            model.run(command)
+        } label:{
             HStack(spacing:10) {
                 Image(systemName:icon).font(.system(size:17))
                 VStack(alignment:.leading,spacing:0) {
@@ -140,7 +202,7 @@ struct Panel: View {
                 }
             }
         }.buttonStyle(Tile(bg:selected ? accent:fg.opacity(0.08),fg:selected ? paper:fg))
-        .disabled(!model.busy.isEmpty).help(!model.scheduled ? sub : command=="stop" ? "Stop AnyDesk until 20:00":"Start AnyDesk and resume checks")
+        .disabled(!model.busy.isEmpty || model.seconds > 0).help(!model.scheduled ? sub : command=="stop" ? "Stop AnyDesk until 20:00":"Start AnyDesk and lock in 3 seconds")
     }
     var body:some View {
         VStack(spacing:0){
@@ -148,14 +210,14 @@ struct Panel: View {
                 Horizon(night:false).overlay(Horizon(night:true).opacity(night ? 1:0)).animation(.easeInOut(duration:0.48),value:night)
                 VStack(alignment:.leading,spacing:7){
                     Text("HI  /  BYE").tracking(2.2).font(.system(size:10,weight:.bold))
-                    Text(night ? "Free at last!" : "Back to work.").font(.system(size:24,weight:.medium,design:.serif))
+                    Text(model.celebration != nil ? "Fri-yay!" : night ? "Free at last!" : "Back to work.").font(.system(size:24,weight:.medium,design:.serif))
                 }.foregroundStyle(night ? .white:ink).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(18)
                 Greeting(night:night,preview:preview).padding(.trailing,5)
-            }.frame(height:113)
+            }.frame(height:113).overlay { if let date = model.celebration { Friday(start:date) } }
             VStack(spacing:13){
                 HStack(spacing:10){
                     key("hi","Stop AnyDesk","sun.max","stop",night)
-                    key("bye","Start AnyDesk","moon.stars","start",!night)
+                    key("bye","Start & lock","moon.stars","start",!night)
                 }
                 VStack(spacing:3){
                     row("desktopcomputer","AnyDesk service",status,night && !model.online)
@@ -164,11 +226,22 @@ struct Panel: View {
                 }
                 Rectangle().fill(fg.opacity(0.13)).frame(height:1)
                 HStack(spacing:12){
+                    if model.seconds > 0 {
+                        Image(systemName:"lock.fill")
+                        Text("Locking in \(model.seconds)s").monospacedDigit()
+                        Spacer()
+                        Button("Cancel") { model.cancelLock() }.fontWeight(.bold).keyboardShortcut(.cancelAction)
+                    } else if model.lockFailed {
+                        Text("Lock manually · ⌃⌘Q")
+                        Spacer()
+                        Button("Dismiss") { model.lockFailed = false }
+                    } else {
                     Image(systemName:"clock")
                     Text(!model.known ? "Check status" : !model.scheduled ? "Manual mode" : model.disabled ? "Schedule off" : night ? "Checking every 30 min":"Next start at 20:00")
                     Spacer()
                     Button {model.run()} label:{Image(systemName:"arrow.clockwise")}.help("Refresh")
                     Button {NSApp.terminate(nil)} label:{Image(systemName:"xmark.circle")}.help("Quit panel only")
+                    }
                 }.buttonStyle(.plain).font(.system(size:12,weight:.medium)).foregroundStyle(fg.opacity(0.78))
             }.padding(16).foregroundStyle(fg)
         }.frame(width:326).background(paper).environment(\.colorScheme,night ? .dark:.light)

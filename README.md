@@ -9,7 +9,11 @@ Hi Bye lives in your Mac’s menu bar. It starts or stops AnyDesk and shows two 
 | Mode | What happens | With the optional schedule |
 | --- | --- | --- |
 | **hi** · Back to work. | Requests that AnyDesk stop | Pauses checks until the next 20:00 |
-| **bye** · Free at last! | Starts AnyDesk in the background | Resumes checks every half hour |
+| **bye** · Free at last! | Starts AnyDesk and requests screen lock after 3 seconds | Resumes checks every half hour |
+
+Click **bye** on Friday for a burst of confetti. **Cancel** during the countdown skips the lock and leaves AnyDesk running. Closing the panel does not cancel the countdown. Scheduled checks and command-line starts never lock the screen.
+
+The lock request runs independently of AnyDesk startup. It uses the private macOS login framework, which may change in future releases. Check that your Mac locks before walking away. If needed, press Control–Command–Q.
 
 The kangaroo changes pose only when the mode changes. Between shifts it just breathes. Turn on **Reduce Motion** in macOS to keep it still.
 

@@ -70,6 +70,7 @@ def run(cmd,now):
         print('Watch:', 'Manual Active' if state['mode']=='active' else 'Manual')
     elif cmd!='tick':
         print('Watch:',dict(active='Active',waiting='Paused until 20:00',disabled='Disabled until manual start')[state['mode']])
+    if cmd!='tick':
         online=running()
         print('AnyDesk service:','Running' if online else 'Stopped')
         if online and cmd in ('stop','disable'): print('Service still running. Quit AnyDesk from its menu.')
