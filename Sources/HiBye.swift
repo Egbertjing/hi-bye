@@ -1,5 +1,41 @@
 import SwiftUI
 import AppKit
+import CoreAudio
+import Network
+
+enum Output {
+    static func check(_ action:String) -> Bool? {
+        var device:AudioDeviceID = 0
+        var n:UInt32 = 4
+        var address = AudioObjectPropertyAddress(mSelector:kAudioHardwarePropertyDefaultOutputDevice,mScope:kAudioObjectPropertyScopeGlobal,mElement:0)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject),&address,0,nil,&n,&device)==0 else {return nil}
+        let prefs = UserDefaults.standard
+        address.mSelector = kAudioDevicePropertyDeviceUID
+        var uid:Unmanaged<CFString>?
+        n = UInt32(MemoryLayout.size(ofValue:uid))
+        guard AudioObjectGetPropertyData(device,&address,0,nil,&n,&uid)==0,let uid else {return nil}
+        let key = "MutedByHiBye." + (uid.takeRetainedValue() as String)
+        address.mSelector = kAudioDevicePropertyMute
+        address.mScope = kAudioDevicePropertyScopeOutput
+        n=4
+        var muted:UInt32=0
+        func read() -> Bool { AudioObjectGetPropertyData(device,&address,0,nil,&n,&muted)==0 }
+        guard read() else {return nil}
+        let saved = prefs.bool(forKey:key)
+        if action=="start" && muted==0 || action=="stop" && saved && muted==1 {
+            var target:UInt32 = action=="start" ? 1:0
+            guard AudioObjectSetPropertyData(device,&address,0,nil,4,&target)==0 else {return muted==1}
+            if target==1 {prefs.set(true,forKey:key)}
+            for _ in 0..<10 {
+                Thread.sleep(forTimeInterval:0.03)
+                if read() && muted==target {break}
+            }
+        }
+        if action=="stop" && muted==0 {prefs.removeObject(forKey:key)}
+        return muted==1
+    }
+}
+
 
 extension Color {
     init(_ h: Int) { self.init(red: Double(h>>16)/255, green:Double(h>>8&255)/255, blue:Double(h&255)/255) }
@@ -22,6 +58,26 @@ let ink = Color(0x382820)
     @Published var power: Bool?
     @Published var awake: Bool?
     @Published var known = false
+    @Published var muted:Bool?
+    @Published var network:Bool?
+    @Published var warning = false
+    @Published var pending = false
+    private let monitor = NWPathMonitor()
+    init() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            let available = path.status == .satisfied
+            DispatchQueue.main.async { self?.network = available }
+        }
+        monitor.start(queue:DispatchQueue(label:"HiBye.path"))
+    }
+    deinit { monitor.cancel() }
+    var ready:Bool { known && online && active && network==true && muted==true && power==true && awake==true }
+    func finishChecks() {
+        guard pending else {return}
+        pending = false
+        warning = !ready
+        if ready {beginDeparture()}
+    }
     @Published var seconds = 0
     @Published var celebration: Date?
     @Published var lockFailed = false
@@ -33,6 +89,8 @@ let ink = Color(0x382820)
         return lock() == 0
     }
     func cancelLock() {
+        pending = false
+        warning = false
         countdown?.cancel()
         countdown = nil
         seconds = 0
@@ -63,6 +121,7 @@ let ink = Color(0x382820)
         if cmd != "status" { busy = cmd }
         let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/adctl")
         DispatchQueue.global().async {
+            let muted = Output.check(cmd)
             let p = Process(), pipe = Pipe()
             p.executableURL = file; p.arguments = [cmd]; p.standardOutput = pipe
             var result = ""
@@ -86,6 +145,8 @@ let ink = Color(0x382820)
                 self.disabled = output.contains("Disabled")
                 self.online = output.contains("service: Running")
                 self.busy = ""; self.loading = false
+                self.muted = muted
+                if cmd=="start" { self.finishChecks() }
                 self.changed?()
             }
         }
@@ -175,6 +236,13 @@ struct Panel: View {
     var paper:Color {Color(night ? 0x261e1b:0xfffbf5)}
     var fg:Color {night ? Color(0xf7f4e9):ink}
     var accent:Color {Color(night ? 0xffcf54:0x58351e)}
+    var headline:String {
+        if model.pending {return "Checking…"}
+        if model.warning {return "Not locked!"}
+        if model.celebration != nil {return "Fri-yay!"}
+        if model.seconds > 0 {return "All set!"}
+        return night ? "Free at last!" : "Back to work."
+    }
     var status:String {
         if !model.busy.isEmpty {return model.busy=="start" ? "Starting…" : "Stopping…"}
         if !model.known {return "Unavailable"}
@@ -190,7 +258,7 @@ struct Panel: View {
     }
     func key(_ title:String,_ sub:String,_ icon:String,_ command:String,_ selected:Bool)->some View {
         Button {
-            if command == "start" { model.beginDeparture() }
+            if command == "start" { model.cancelLock(); model.lockFailed=false; model.pending=true }
             else { model.cancelLock(); model.lockFailed = false }
             model.run(command)
         } label:{
@@ -202,7 +270,7 @@ struct Panel: View {
                 }
             }
         }.buttonStyle(Tile(bg:selected ? accent:fg.opacity(0.08),fg:selected ? paper:fg))
-        .disabled(!model.busy.isEmpty || model.seconds > 0).help(!model.scheduled ? sub : command=="stop" ? "Stop AnyDesk until 20:00":"Start AnyDesk and lock in 3 seconds")
+        .disabled(!model.busy.isEmpty || model.seconds > 0).help(!model.scheduled ? sub : command=="stop" ? "Stop AnyDesk until 20:00":"Mute and check before locking")
     }
     var body:some View {
         VStack(spacing:0){
@@ -210,7 +278,7 @@ struct Panel: View {
                 Horizon(night:false).overlay(Horizon(night:true).opacity(night ? 1:0)).animation(.easeInOut(duration:0.48),value:night)
                 VStack(alignment:.leading,spacing:7){
                     Text("HI  /  BYE").tracking(2.2).font(.system(size:10,weight:.bold))
-                    Text(model.celebration != nil ? "Fri-yay!" : night ? "Free at last!" : "Back to work.").font(.system(size:24,weight:.medium,design:.serif))
+                    Text(headline).font(.system(size:24,weight:.medium,design:.serif))
                 }.foregroundStyle(night ? .white:ink).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(18)
                 Greeting(night:night,preview:preview).padding(.trailing,5)
             }.frame(height:113).overlay { if let date = model.celebration { Friday(start:date) } }
@@ -220,13 +288,25 @@ struct Panel: View {
                     key("bye","Start & lock","moon.stars","start",!night)
                 }
                 VStack(spacing:3){
-                    row("desktopcomputer","AnyDesk service",status,night && !model.online)
-                    row("powerplug","Power",model.power.map{$0 ? "Plugged in":"On battery"} ?? "Unknown",model.power==false)
-                    row("display","Stay awake on AC",model.awake.map{$0 ? "Enabled":"Disabled"} ?? "Unknown",model.awake==false)
+                    row("desktopcomputer","AnyDesk service",status,(night || model.warning) && !model.online)
+                    row("powerplug","Power",model.power.map{$0 ? "Plugged in":"On battery"} ?? "Unknown",model.power != true)
+                    row("network","Network path",model.network.map{$0 ? "Available":"Offline"} ?? "Unknown",model.network != true)
+                    row("speaker.wave.2","Audio",model.muted.map{$0 ? "Muted":"Unmuted"} ?? "Unknown",model.warning && model.muted != true)
+                    row("display","Stay awake on AC",model.awake.map{$0 ? "Enabled":"Disabled"} ?? "Unknown",model.awake != true)
                 }
                 Rectangle().fill(fg.opacity(0.13)).frame(height:1)
                 HStack(spacing:12){
-                    if model.seconds > 0 {
+                    if model.warning {
+                        Button("Lock anyway") { model.warning=false; model.lockFailed = !model.requestLock() }.fontWeight(.bold)
+                        Spacer()
+                        Button("Retry") {model.warning=false;model.pending=true;model.run("start")}
+                        Button("Cancel") {model.cancelLock()}
+                    } else if model.pending {
+                        ProgressView().controlSize(.small)
+                        Text("Ready to leave?")
+                        Spacer()
+                        Button("Cancel") {model.cancelLock()}
+                    } else if model.seconds > 0 {
                         Image(systemName:"lock.fill")
                         Text("Locking in \(model.seconds)s").monospacedDigit()
                         Spacer()
